@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Incident Root Cause Analyzer — Mphasis</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #050510;
+            color: #e0e0e0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── Header ─────────────────────────────── */
+        header {
+            background: linear-gradient(135deg, #0d0d1a, #111128);
+            padding: 0 32px;
+            border-bottom: 1px solid #1a1a3a;
+            display: flex;
+            align-items: center;
+            height: 56px;
+            gap: 16px;
+            position: relative;
+        }
+
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .mphasis-brand {
+            background: linear-gradient(135deg, #e63946, #c1121f);
+            color: white;
+            font-size: 13px;
+            font-weight: 800;
+            padding: 4px 12px;
+            border-radius: 6px;
+            letter-spacing: 1px;
+        }
+
+        .header-divider {
+            width: 1px;
+            height: 24px;
+            background: #1a1a3a;
+        }
+
+        header h1 {
+            font-size: 16px;
+            color: #e0e0e0;
+            font-weight: 600;
+        }
+
+        .badge {
+            background: #00d4ff12;
+            color: #00d4ff;
+            border: 1px solid #00d4ff25;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .badge.green { background: #00ff8812; color: #00ff88; border-color: #00ff8825; }
+        .badge.purple { background: #aa88ff12; color: #aa88ff; border-color: #aa88ff25; }
+        .badge.red { background: #e6394612; color: #e63946; border-color: #e6394625; }
+
+        .header-right {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .built-by {
+            font-size: 11px;
+            color: #666;
+        }
+
+        .built-by span {
+            color: #00d4ff;
+            font-weight: 600;
+        }
+
+        /* ── Layout ──────────────────────────────── */
+        .layout {
+            display: grid;
+            grid-template-columns: 380px 1fr 300px;
+            height: calc(100vh - 56px);
+        }
+
+        /* ── Left Panel ──────────────────────────── */
+        .left-panel {
+            background: #08081a;
+            border-right: 1px solid #1a1a3a;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .left-tabs {
+            display: flex;
+            border-bottom: 1px solid #1a1a3a;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            font-size: 11px;
+            text-align: center;
+            cursor: pointer;
+            color: #666;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .tab.active {
+            color: #00d4ff;
+            border-bottom-color: #00d4ff;
+            background: #00d4ff08;
+        }
+
+        .tab-content {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            padding: 16px;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        .tab-content.active {
+            display: flex;
+        }
+
+
+        .section-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #00d4ff;
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+
+        textarea, .code-area {
+            width: 100%;
+            background: #05050f;
+            border: 1px solid #1a1a3a;
+            border-radius: 8px;
+            color: #ccc;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+            line-height: 1.6;
+        }
+
+        textarea:focus { border-color: #00d4ff25; }
+
+        .raw-log-area { height: 180px; }
+        .preview-area {
+            height: 160px;
+            overflow-y: auto;
+            color: #00ff88;
+            cursor: default;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-parse {
+            background: #aa88ff18;
+            color: #aa88ff;
+            border: 1px solid #aa88ff30;
+        }
+        .btn-parse:hover { background: #aa88ff25; }
+
+        .btn-ingest {
+            background: #00ff8818;
+            color: #00ff88;
+            border: 1px solid #00ff8830;
+        }
+        .btn-ingest:hover { background: #00ff8825; }
+        .btn-ingest:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-analyze {
+            background: linear-gradient(135deg, #00d4ff, #0077aa);
+            color: #000;
+            font-size: 13px;
+            padding: 12px;
+        }
+        .btn-analyze:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border: 1px solid #1a1a3a;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #999;
+        }
+
+        .switch { position: relative; width: 36px; height: 20px; }
+        .switch input { display: none; }
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: #1a1a3a;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .slider::before {
+            content: '';
+            position: absolute;
+            width: 14px; height: 14px;
+            background: #fff;
+            border-radius: 50%;
+            top: 3px; left: 3px;
+            transition: left 0.2s;
+        }
+        .switch input:checked + .slider { background: #e63946; }
+        .switch input:checked + .slider::before { left: 19px; }
+
+        /* Status indicator */
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            border: 1px solid #1a1a3a;
+            min-height: 36px;
+        }
+        .status-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #333;
+            flex-shrink: 0;
+        }
+        .status-dot.active { background: #00ff88; animation: pulse 1.5s infinite; }
+        .status-dot.error { background: #e63946; }
+        .status-dot.warning { background: #ffaa00; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 #00ff8840; }
+            50% { opacity: 0.7; box-shadow: 0 0 0 4px transparent; }
+        }
+
+        /* Root cause card */
+        .root-cause-card {
+            background: #05050f;
+            border: 1px solid #1a1a3a;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 11px;
+            color: #c0c0c0;
+            line-height: 1.6;
+            max-height: 140px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            display: none;
+        }
+
+        /* Incident ID input */
+        .input-field {
+            width: 100%;
+            background: #05050f;
+            border: 1px solid #1a1a3a;
+            border-radius: 8px;
+            color: #ccc;
+            padding: 8px 12px;
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus { border-color: #00d4ff25; }
+
+        /* ── Center Panel ────────────────────────── */
+        .center-panel {
+            position: relative;
+            background: #050510;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Animated background grid */
+        .grid-bg {
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(#0a0a2008 1px, transparent 1px),
+                linear-gradient(90deg, #0a0a2008 1px, transparent 1px);
+            background-size: 40px 40px;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 40px 40px; }
+        }
+
+        /* Center title */
+        .center-title {
+            position: relative;
+            z-index: 2;
+            padding: 16px 24px 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .center-title h2 {
+            font-size: 13px;
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .graph-container {
+            flex: 1;
+            position: relative;
+            z-index: 2;
+        }
+
+        svg#graph {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Node styles */
+        .node-bg {
+            rx: 12; ry: 12;
+            fill: #08081a;
+            stroke: #1a1a3a;
+            stroke-width: 1.5;
+            transition: all 0.4s ease;
+        }
+        .node-bg.idle { stroke: #1a1a3a; fill: #08081a; }
+        .node-bg.running {
+            stroke: #00d4ff;
+            fill: #00d4ff06;
+            filter: drop-shadow(0 0 16px #00d4ff50);
+            animation: nodePulse 1s ease-in-out infinite;
+        }
+        .node-bg.done {
+            stroke: #00ff88;
+            fill: #00ff8806;
+            filter: drop-shadow(0 0 10px #00ff8840);
+        }
+        .node-bg.escalate {
+            stroke: #e63946;
+            fill: #e6394606;
+            filter: drop-shadow(0 0 10px #e6394640);
+        }
+        .node-bg.refine {
+            stroke: #ffaa00;
+            fill: #ffaa0006;
+            filter: drop-shadow(0 0 10px #ffaa0040);
+        }
+
+        @keyframes nodePulse {
+            0%, 100% { stroke-width: 1.5; }
+            50% { stroke-width: 2.5; }
+        }
+
+        .node-label {
+            font-size: 13px;
+            font-weight: 700;
+            fill: #e0e0e0;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .node-sub {
+            font-size: 10px;
+            fill: #666;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .node-status {
+            font-size: 10px;
+            font-family: 'Segoe UI', sans-serif;
+            transition: fill 0.3s;
+        }
+
+        /* Edge styles */
+        .edge {
+            fill: none;
+            stroke: #1a1a3a;
+            stroke-width: 1.5;
+            transition: all 0.4s;
+        }
+        .edge.active {
+            stroke: #00d4ff;
+            stroke-width: 2;
+            filter: drop-shadow(0 0 4px #00d4ff60);
+        }
+        .edge.feedback {
+            stroke: #ffaa00;
+            stroke-width: 2;
+            stroke-dasharray: 8 4;
+            filter: drop-shadow(0 0 4px #ffaa0060);
+            animation: dashMove 0.5s linear infinite;
+        }
+        .edge.escalate-edge {
+            stroke: #e63946;
+            stroke-width: 2;
+            filter: drop-shadow(0 0 4px #e6394660);
+        }
+        .edge.approve {
+            stroke: #00ff88;
+            stroke-width: 2;
+            filter: drop-shadow(0 0 4px #00ff8860);
+        }
+
+        @keyframes dashMove {
+            to { stroke-dashoffset: -12; }
+        }
+
+        /* Result overlay */
+        .result-bar {
+            position: relative;
+            z-index: 5;
+            background: #08081aee;
+            border-top: 1px solid #1a1a3a;
+            padding: 12px 24px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.5s;
+            backdrop-filter: blur(10px);
+        }
+        .result-bar.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .result-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 8px 20px;
+            background: #05050f;
+            border: 1px solid #1a1a3a;
+            border-radius: 10px;
+            min-width: 100px;
+        }
+        .result-chip .chip-label {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        .result-chip .chip-value {
+            font-size: 20px;
+            font-weight: 800;
+            color: #00d4ff;
+        }
+        .chip-value.HIGH { color: #e63946; }
+        .chip-value.MEDIUM { color: #ffaa00; }
+        .chip-value.LOW { color: #00ff88; }
+
+        .human-review-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: #e6394610;
+            border: 1px solid #e6394630;
+            border-radius: 10px;
+            font-size: 12px;
+            color: #e63946;
+            font-weight: 600;
+            animation: flashRed 1s ease-in-out infinite;
+        }
+
+        @keyframes flashRed {
+            0%, 100% { border-color: #e6394630; }
+            50% { border-color: #e63946; }
+        }
+
+        .llm-chip {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .llm-cloud { background: #00d4ff10; color: #00d4ff; border: 1px solid #00d4ff25; }
+        .llm-local { background: #e6394610; color: #e63946; border: 1px solid #e6394625; }
+
+        .llm-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        .llm-dot.blue { background: #00d4ff; }
+        .llm-dot.red { background: #e63946; }
+
+        /* ── Right Panel ─────────────────────────── */
+        .right-panel {
+            background: #08081a;
+            border-left: 1px solid #1a1a3a;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .right-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #1a1a3a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .right-header-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #00d4ff;
+            font-weight: 700;
+        }
+
+        .live-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #00ff88;
+            animation: pulse 1.5s infinite;
+            margin-left: auto;
+        }
+
+        .agent-log {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 14px;
+        }
+
+        .log-entry {
+            padding: 4px 0;
+            font-size: 10.5px;
+            font-family: 'Courier New', monospace;
+            line-height: 1.5;
+            border-bottom: 1px solid #0d0d1a;
+            opacity: 0;
+            animation: slideIn 0.3s forwards;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-6px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .log-entry .log-time { color: #444; }
+        .log-entry.info { color: #666; }
+        .log-entry.agent { color: #00d4ff; }
+        .log-entry.critic { color: #ffaa00; }
+        .log-entry.graph { color: #aa88ff; }
+        .log-entry.escalate { color: #e63946; }
+        .log-entry.done { color: #00ff88; }
+        .log-entry.system { color: #555; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #1a1a3a; border-radius: 2px; }
+
+        /* Step indicator */
+        .step-flow {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-bottom: 4px;
+        }
+        .step {
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            border: 1px solid #1a1a3a;
+            color: #666;
+            transition: all 0.3s;
+        }
+        .step.active { color: #00d4ff; border-color: #00d4ff40; background: #00d4ff08; }
+        .step.done { color: #00ff88; border-color: #00ff8840; background: #00ff8808; }
+        .step-arrow { color: #444; font-size: 10px; }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 100;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { background: #00ff8820; color: #00ff88; border: 1px solid #00ff8840; }
+        .toast.error { background: #e6394620; color: #e63946; border: 1px solid #e6394640; }
+        .toast.info { background: #00d4ff20; color: #00d4ff; border: 1px solid #00d4ff40; }
+
+        /* Metric cards */
+            .metric-card {
+                background: #05050f;
+                border: 1px solid #1a1a3a;
+                border-radius: 8px;
+                padding: 10px 8px;
+                text-align: center;
+                transition: border-color 0.3s;
+            }
+            .metric-card.active { border-color: #00d4ff30; }
+            .mc-icon { font-size: 14px; margin-bottom: 4px; }
+            .mc-value {
+                font-size: 20px;
+                font-weight: 800;
+                color: #00d4ff;
+                line-height: 1;
+                margin-bottom: 2px;
+            }
+            .mc-label {
+                font-size: 9px;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                color: #444;
+            }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+    <div class="header-logo">
+        <span class="mphasis-brand">MPHASIS</span>
+        <div class="header-divider"></div>
+        <h1>🔍 AI Incident Root Cause Analyzer</h1>
+    </div>
+    <span class="badge">Spring AI</span>
+    <span class="badge green">pgvector RAG</span>
+    <span class="badge purple">Multi-Agent Graph</span>
+    <span class="badge red">Dual LLM</span>
+    <div class="header-right">
+        <div class="built-by">Built by <span>Viswaamit</span> · Hackathon 2026</div>
+    </div>
+</header>
+
+<div class="layout">
+
+    <!-- ── LEFT PANEL ── -->
+    <div class="left-panel">
+        <div class="left-tabs">
+            <div class="tab active" onclick="switchTab('input')">📥 Input</div>
+            <div class="tab" onclick="switchTab('preview')">👁 Preview</div>
+            <div class="tab" onclick="switchTab('result')">📊 Result</div>
+        </div>
+
+        <!-- Tab: Input -->
+        <div class="tab-content active" id="tab-input">
+            <div>
+                <div class="section-label">Incident ID</div>
+                <input class="input-field" id="incidentId"
+                       placeholder="e.g. INC-2026-001"
+                       value="INC-2026-001"/>
+            </div>
+
+            <div>
+                <div class="section-label">Raw Log Input — paste any format</div>
+                <textarea class="raw-log-area" id="rawLogs"
+                          placeholder="Paste raw logs in any format:
+[2024-01-15 10:23:45] payment-service ERROR Connection timeout to database
+[2024-01-15 10:23:46] order-service ERROR PaymentService unavailable
+2024-01-15T10:23:47Z api-gateway WARN High response time 8500ms
+Or paste JSON directly...">[2024-01-15 10:23:45] payment-service ERROR Connection timeout to database after 30000ms traceId=abc-123
+[2024-01-15 10:23:46] order-service ERROR PaymentService unavailable - circuit breaker OPEN traceId=abc-124
+[2024-01-15 10:23:47] api-gateway WARN High response time detected: 8500ms for /api/orders traceId=abc-125
+[2024-01-15 10:23:48] inventory-service ERROR Database connection pool exhausted traceId=abc-126
+[2024-01-15 10:23:50] notification-service WARN Kafka consumer lag: 45000 messages behind traceId=abc-127</textarea>
+            </div>
+
+            <!-- Step flow indicator -->
+            <div class="step-flow">
+                <div class="step active" id="step-parse">1. Parse</div>
+                <div class="step-arrow">→</div>
+                <div class="step" id="step-preview">2. Preview</div>
+                <div class="step-arrow">→</div>
+                <div class="step" id="step-ingest">3. Ingest</div>
+                <div class="step-arrow">→</div>
+                <div class="step" id="step-analyze">4. Analyze</div>
+            </div>
+
+            <button class="btn btn-parse" onclick="parseLogs()">
+                🔄 Parse Logs → Preview
+            </button>
+
+            <div class="toggle-row">
+                <span>🔒 Sensitive Data → Local Ollama</span>
+                <label class="switch">
+                    <input type="checkbox" id="sensitiveToggle">
+                    <div class="slider"></div>
+                </label>
+            </div>
+
+            <div class="status-row" id="statusRow">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText" style="font-size:11px;color:#888">
+                    Ready — paste logs and click Parse
+                </span>
+            </div>
+        </div>
+
+        <!-- Tab: Preview -->
+        <div class="tab-content" id="tab-preview">
+            <div>
+                <div class="section-label">Parsed Log Entries</div>
+                <div id="previewCards" style="display:flex;flex-direction:column;gap:8px">
+                    <div style="font-size:11px;color:#333;text-align:center;padding:20px">
+                        Parse logs first to see preview
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="section-label">JSON Request Body</div>
+                <textarea class="preview-area" id="jsonPreview"
+                          readonly placeholder="JSON will appear after parsing..."></textarea>
+            </div>
+
+            <button class="btn btn-ingest" id="ingestBtn"
+                    onclick="ingestLogs()" disabled>
+                ⬆ Ingest to RAG Vector Store
+            </button>
+
+            <button class="btn btn-analyze" id="analyzeBtn"
+                    onclick="startAnalysis()" disabled>
+                ⚡ Run Agent Graph
+            </button>
+        </div>
+
+        <!-- Tab: Result -->
+        <div class="tab-content" id="tab-result">
+            <div>
+                <div class="section-label">Root Cause</div>
+                <div class="root-cause-card" id="rootCauseCard"
+                     style="display:block;color:#666">
+                    Run analysis to see results...
+                </div>
+            </div>
+            <div>
+                <div class="section-label">Recommended Actions</div>
+                <div class="root-cause-card" id="actionsCard"
+                     style="display:block;color:#666;max-height:180px">
+                    Run analysis to see results...
+                </div>
+            </div>
+            <div>
+                <div class="section-label">Critic Feedback</div>
+                <div class="root-cause-card" id="criticCard"
+                     style="display:block;color:#555">
+                    —
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── CENTER PANEL ── -->
+    <div class="center-panel">
+        <div class="grid-bg"></div>
+
+        <div class="center-title">
+            <h2>Agent Orchestration Graph</h2>
+            <span class="badge purple" style="font-size:9px">
+                LangGraph-style · Java Native
+            </span>
+        </div>
+
+        <!-- Metrics Dashboard -->
+        <div id="metricsDash" style="
+    display:none;
+    position:relative;z-index:3;
+    padding:0 20px 12px;
+    display:none">
+
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);
+                gap:8px;margin-bottom:10px">
+
+                <!-- Error Count -->
+                <div class="metric-card" id="mc-errors">
+                    <div class="mc-icon">🔴</div>
+                    <div class="mc-value" id="mv-errors">—</div>
+                    <div class="mc-label">Errors</div>
+                </div>
+
+                <!-- Warn Count -->
+                <div class="metric-card" id="mc-warns">
+                    <div class="mc-icon">🟡</div>
+                    <div class="mc-value" id="mv-warns">—</div>
+                    <div class="mc-label">Warnings</div>
+                </div>
+
+                <!-- Services -->
+                <div class="metric-card">
+                    <div class="mc-icon">🔷</div>
+                    <div class="mc-value" id="mv-services">—</div>
+                    <div class="mc-label">Services</div>
+                </div>
+
+                <!-- Error Rate -->
+                <div class="metric-card">
+                    <div class="mc-icon">📊</div>
+                    <div class="mc-value" id="mv-rate">—</div>
+                    <div class="mc-label">Error Rate</div>
+                </div>
+
+                <!-- Tool Calls -->
+                <div class="metric-card">
+                    <div class="mc-icon">🔧</div>
+                    <div class="mc-value" id="mv-tools">—</div>
+                    <div class="mc-label">Tool Calls</div>
+                </div>
+            </div>
+
+            <!-- Tool call log + most affected -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+
+                <!-- Most affected service -->
+                <div style="background:#05050f;border:1px solid #1a1a3a;
+                    border-radius:8px;padding:10px">
+                    <div style="font-size:9px;text-transform:uppercase;
+                        letter-spacing:1.5px;color:#555;margin-bottom:6px">
+                        Most Affected Service
+                    </div>
+                    <div id="mv-affected"
+                         style="font-size:13px;font-weight:700;color:#e63946">—</div>
+                    <div style="font-size:9px;color:#444;margin-top:2px">
+                        Time span: <span id="mv-timespan" style="color:#666">—</span>
+                    </div>
+                </div>
+
+                <!-- Tool calls made -->
+                <div style="background:#05050f;border:1px solid #1a1a3a;
+                    border-radius:8px;padding:10px;overflow:hidden">
+                    <div style="font-size:9px;text-transform:uppercase;
+                        letter-spacing:1.5px;color:#555;margin-bottom:6px">
+                        Tool Calls Made
+                    </div>
+                    <div id="toolCallList"
+                         style="font-size:10px;font-family:Courier New,monospace;
+                        color:#00d4ff;max-height:60px;overflow-y:auto;
+                        line-height:1.8">
+                        —
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="graph-container">
+            <svg id="graph" viewBox="0 0 680 560"
+                 preserveAspectRatio="xMidYMid meet">
+                <defs>
+                    <marker id="arr" markerWidth="7" markerHeight="7"
+                            refX="5" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#1a1a3a"/>
+                    </marker>
+                    <marker id="arr-blue" markerWidth="7" markerHeight="7"
+                            refX="5" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#00d4ff"/>
+                    </marker>
+                    <marker id="arr-orange" markerWidth="7" markerHeight="7"
+                            refX="5" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#ffaa00"/>
+                    </marker>
+                    <marker id="arr-red" markerWidth="7" markerHeight="7"
+                            refX="5" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#e63946"/>
+                    </marker>
+                    <marker id="arr-green" markerWidth="7" markerHeight="7"
+                            refX="5" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#00ff88"/>
+                    </marker>
+                </defs>
+
+                <!-- ── Edges ── -->
+                <line id="e-start" class="edge"
+                      x1="340" y1="48" x2="340" y2="88"
+                      marker-end="url(#arr)"/>
+                <line id="e-log-met" class="edge"
+                      x1="340" y1="158" x2="340" y2="218"
+                      marker-end="url(#arr)"/>
+                <line id="e-met-root" class="edge"
+                      x1="340" y1="288" x2="340" y2="348"
+                      marker-end="url(#arr)"/>
+                <line id="e-root-crit" class="edge"
+                      x1="340" y1="418" x2="340" y2="458"
+                      marker-end="url(#arr)"/>
+
+                <!-- Critic → Summary (approve) -->
+                <path id="e-approve" class="edge"
+                      d="M 420 480 C 520 480 520 390 490 383"
+                      marker-end="url(#arr)"/>
+
+                <!-- Feedback loop -->
+                <path id="e-feedback" class="edge"
+                      d="M 270 468 C 120 468 120 383 270 383"
+                      marker-end="url(#arr)"/>
+
+                <!-- Escalate -->
+                <path id="e-escalate" class="edge"
+                      d="M 420 500 C 520 500 520 510 490 513"
+                      marker-end="url(#arr)"/>
+
+                <!-- ── Nodes ── -->
+
+                <!-- START -->
+                <rect class="node-bg idle" x="300" y="20"
+                      width="80" height="28" rx="14"/>
+                <text x="340" y="39" text-anchor="middle"
+                      style="font-size:11px;fill:#666;
+                             font-family:Segoe UI;font-weight:700">
+                    ▶ START
+                </text>
+
+                <!-- Agent 1 -->
+                <g id="node-log">
+                    <rect class="node-bg idle" x="210" y="88" width="260" height="70"/>
+                    <text x="238" y="118" style="font-size:16px">🔎</text>
+                    <text x="262" y="116" class="node-label">Log Analyzer</text>
+                    <text x="262" y="131" class="node-sub">Agent 1 · RAG-powered context</text>
+                    <text x="262" y="148" class="node-status"
+                          id="s-log" fill="#555">Waiting...</text>
+                </g>
+
+                <!-- Agent 2 -->
+                <g id="node-metric">
+                    <rect class="node-bg idle" x="210" y="218" width="260" height="70"/>
+                    <text x="238" y="248" style="font-size:16px">📈</text>
+                    <text x="262" y="246" class="node-label">Metric Correlator</text>
+                    <text x="262" y="261" class="node-sub">Agent 2 · Cascade failure analysis</text>
+                    <text x="262" y="278" class="node-status"
+                          id="s-metric" fill="#555">Waiting...</text>
+                </g>
+
+                <!-- Agent 3 -->
+                <g id="node-root">
+                    <rect class="node-bg idle" x="210" y="348" width="260" height="70"/>
+                    <text x="238" y="378" style="font-size:16px">🎯</text>
+                    <text x="262" y="376" class="node-label">Root Cause Analyzer</text>
+                    <text x="262" y="391" class="node-sub">Agent 3 · Evidence-based reasoning</text>
+                    <text x="262" y="408" class="node-status"
+                          id="s-root" fill="#555">Waiting...</text>
+                </g>
+
+                <!-- Critic -->
+                <g id="node-critic">
+                    <rect class="node-bg idle" x="210" y="458" width="260" height="70"/>
+                    <text x="238" y="488" style="font-size:16px">⚖️</text>
+                    <text x="262" y="486" class="node-label">Critic Agent</text>
+                    <text x="262" y="501" class="node-sub">Validates · Approves · Escalates</text>
+                    <text x="262" y="518" class="node-status"
+                          id="s-critic" fill="#555">Waiting...</text>
+                </g>
+
+                <!-- Summary Writer -->
+                <g id="node-summary">
+                    <rect class="node-bg idle" x="490" y="348" width="165" height="70"/>
+                    <text x="510" y="378" style="font-size:14px">📋</text>
+                    <text x="532" y="376" class="node-label"
+                          style="font-size:12px">Summary Writer</text>
+                    <text x="532" y="391" class="node-sub">Agent 4 · Report</text>
+                    <text x="532" y="408" class="node-status"
+                          id="s-summary" fill="#555">Waiting...</text>
+                </g>
+
+                <!-- Human Review -->
+                <g id="node-human" style="opacity:0.25">
+                    <rect class="node-bg idle" x="490" y="458" width="165" height="70"/>
+                    <text x="510" y="488" style="font-size:14px">👤</text>
+                    <text x="532" y="486" class="node-label"
+                          style="font-size:12px">Human Review</text>
+                    <text x="532" y="501" class="node-sub">Low confidence</text>
+                    <text x="532" y="518" class="node-status"
+                          id="s-human" fill="#e63946"></text>
+                </g>
+
+                <!-- Edge labels -->
+                <text id="lbl-feedback" x="142" y="432"
+                      style="font-size:10px;fill:#ffaa00;opacity:0;
+                             font-family:Segoe UI;font-weight:700"
+                      text-anchor="middle">↩ REFINE</text>
+
+                <text id="lbl-approve" x="498" y="444"
+                      style="font-size:9px;fill:#00ff88;opacity:0;
+                             font-family:Segoe UI;font-weight:700">APPROVE</text>
+
+                <text id="lbl-escalate" x="498" y="497"
+                      style="font-size:9px;fill:#e63946;opacity:0;
+                             font-family:Segoe UI;font-weight:700">ESCALATE</text>
+
+            </svg>
+        </div>
+
+        <!-- Result bar -->
+        <div class="result-bar" id="resultBar">
+            <div class="result-chip">
+                <div class="chip-label">Severity</div>
+                <div class="chip-value" id="chip-severity">—</div>
+            </div>
+            <div class="result-chip">
+                <div class="chip-label">Confidence</div>
+                <div class="chip-value" id="chip-confidence">—</div>
+            </div>
+            <div class="result-chip">
+                <div class="chip-label">Attempts</div>
+                <div class="chip-value" id="chip-attempts">—</div>
+            </div>
+            <div class="result-chip">
+                <div class="chip-label">LLM Calls</div>
+                <div class="chip-value" id="chip-calls">—</div>
+            </div>
+            <div id="human-chip" style="display:none" class="human-review-chip">
+                ⚠️ Human Review Required
+            </div>
+            <div class="llm-chip llm-cloud" id="llm-chip">
+                <div class="llm-dot blue" id="llm-dot"></div>
+                <span id="llm-name">—</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── RIGHT PANEL ── -->
+    <div class="right-panel">
+        <div class="right-header">
+            <span class="right-header-title">⚡ Live Agent Log</span>
+            <div class="live-dot" id="liveDot" style="background:#333;animation:none"></div>
+        </div>
+        <div class="agent-log" id="agentLog">
+            <div class="log-entry system" style="opacity:1">
+                System ready · Waiting for analysis...
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+    const BASE = 'http://localhost:8080/api/incidents';
+    let parsedLogs = null;
+    let llmCallCount = 0;
+
+    // ── Utility ──────────────────────────────────────────
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function showToast(msg, type = 'info') {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = `toast ${type} show`;
+        setTimeout(() => t.className = 'toast', 3000);
+    }
+
+    function setStatus(text, type = '') {
+        document.getElementById('statusText').textContent = text;
+        const dot = document.getElementById('statusDot');
+        dot.className = 'status-dot' + (type ? ' ' + type : '');
+    }
+
+    function addLog(text, type = 'info') {
+        const log = document.getElementById('agentLog');
+        const entry = document.createElement('div');
+        entry.className = `log-entry ${type}`;
+        const time = new Date().toLocaleTimeString('en', {hour12:false});
+        entry.innerHTML = `<span class="log-time">${time}</span> › ${text}`;
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function clearLog() {
+        document.getElementById('agentLog').innerHTML = '';
+        llmCallCount = 0;
+    }
+
+    function setLiveDot(active) {
+        const dot = document.getElementById('liveDot');
+        if (active) {
+            dot.style.background = '#00ff88';
+            dot.style.animation = 'pulse 1.5s infinite';
+        } else {
+            dot.style.background = '#333';
+            dot.style.animation = 'none';
+        }
+    }
+
+    // ── Tab switching ─────────────────────────────────────
+    function switchTab(tab) {
+        document.querySelectorAll('.tab').forEach((t, i) => {
+            const tabs = ['input','preview','result'];
+            t.className = 'tab' + (tabs[i] === tab ? ' active' : '');
+        });
+        document.querySelectorAll('.tab-content').forEach(c => {
+            c.className = 'tab-content';
+        });
+        document.getElementById('tab-' + tab).className = 'tab-content active';
+    }
+
+    // ── Step indicator ────────────────────────────────────
+    function setStep(name, state) {
+        const el = document.getElementById('step-' + name);
+        if (!el) return;
+        el.className = 'step ' + state;
+    }
+
+    // ── Node/Edge helpers ─────────────────────────────────
+    function setNode(id, state, statusText, color) {
+        const g = document.getElementById('node-' + id);
+        if (!g) return;
+        const bg = g.querySelector('.node-bg');
+        if (bg) bg.className.baseVal = `node-bg ${state}`;
+        const s = document.getElementById('s-' + id);
+        if (s && statusText !== undefined) {
+            s.textContent = statusText;
+            const colors = {
+                running: '#00d4ff', done: '#00ff88',
+                escalate: '#e63946', refine: '#ffaa00', idle: '#333'
+            };
+            s.setAttribute('fill', colors[state] || '#333');
+        }
+    }
+
+    function setEdge(id, cls, markerSuffix) {
+        const el = document.getElementById('e-' + id);
+        if (!el) return;
+        el.className.baseVal = `edge ${cls}`;
+        const markers = {
+            active: 'blue', feedback: 'orange',
+            'escalate-edge': 'red', approve: 'green'
+        };
+        const suf = markers[cls];
+        if (suf) el.setAttribute('marker-end', `url(#arr-${suf})`);
+        else el.setAttribute('marker-end', 'url(#arr)');
+    }
+
+    function showLabel(id) {
+        const el = document.getElementById('lbl-' + id);
+        if (el) el.style.opacity = '1';
+    }
+
+    function resetGraph() {
+        ['log','metric','root','critic','summary'].forEach(id =>
+            setNode(id, 'idle', 'Waiting...'));
+        setNode('human', 'idle', '');
+        document.getElementById('node-human').style.opacity = '0.25';
+        ['start','log-met','met-root','root-crit',
+         'approve','feedback','escalate'].forEach(id => setEdge(id, ''));
+        ['feedback','approve','escalate'].forEach(id => {
+            const el = document.getElementById('lbl-' + id);
+            if (el) el.style.opacity = '0';
+        });
+        document.getElementById('resultBar').className = 'result-bar';
+        document.getElementById('human-chip').style.display = 'none';
+        document.getElementById('metricsDash').style.display = 'none';
+        document.getElementById('toolCallList').innerHTML = '—';
+    }
+
+    // ── Log Parser ────────────────────────────────────────
+    function parseLogs() {
+        const raw = document.getElementById('rawLogs').value.trim();
+        if (!raw) { showToast('Paste some logs first!', 'error'); return; }
+
+        let logs = [];
+
+        // Try JSON first
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+                logs = parsed;
+                showToast('Detected JSON format ✓', 'success');
+            }
+        } catch(e) {
+            // Parse line by line
+            const lines = raw.split('\n').filter(l => l.trim());
+
+            lines.forEach((line, idx) => {
+                // Patterns to try
+                const patterns = [
+                    // [2024-01-15 10:23:45] service LEVEL message
+                    /\[(\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}[Z]?)\]\s+(\S+)\s+(ERROR|WARN|INFO|DEBUG)\s+(.*)/i,
+                    // 2024-01-15T10:23:45Z service LEVEL message
+                    /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z?)\s+(\S+)\s+(ERROR|WARN|INFO|DEBUG)\s+(.*)/i,
+                    // service LEVEL: message
+                    /(\S+-service|\S+-gateway|\S+-worker)\s+(ERROR|WARN|INFO|DEBUG)[:\s]+(.*)/i,
+                ];
+
+                let matched = false;
+                for (const pattern of patterns) {
+                    const m = line.match(pattern);
+                    if (m) {
+                        const isTimestampFirst = pattern.source.startsWith('\\[') ||
+                            pattern.source.startsWith('(\\d{4}');
+
+                        let timestamp, service, level, message;
+                        if (isTimestampFirst && m.length >= 5) {
+                            [, timestamp, service, level, message] = m;
+                        } else {
+                            timestamp = new Date().toISOString();
+                            [, service, level, message] = m;
+                        }
+
+                        // Extract traceId if present
+                        const traceMatch = message?.match(/traceId[=:](\S+)/i);
+                        const traceId = traceMatch ? traceMatch[1] : `trace-${idx+1}`;
+                        const cleanMsg = message?.replace(/traceId[=:]\S+/i, '').trim();
+
+                        logs.push({
+                            timestamp: timestamp?.replace(' ', 'T') + (timestamp?.endsWith('Z') ? '' : 'Z'),
+                            service: service?.toLowerCase(),
+                            level: level?.toUpperCase(),
+                            message: cleanMsg || message,
+                            traceId
+                        });
+                        matched = true;
+                        break;
+                    }
+                }
+
+                if (!matched && line.trim()) {
+                    // Fallback — treat as unknown service
+                    logs.push({
+                        timestamp: new Date().toISOString(),
+                        service: 'unknown-service',
+                        level: 'INFO',
+                        message: line.trim(),
+                        traceId: `trace-${idx+1}`
+                    });
+                }
+            });
+            showToast(`Parsed ${logs.length} log entries ✓`, 'success');
+        }
+
+        if (logs.length === 0) {
+            showToast('Could not parse any logs', 'error');
+            return;
+        }
+
+        parsedLogs = logs;
+
+        // Show preview cards
+        const previewCards = document.getElementById('previewCards');
+        previewCards.innerHTML = '';
+        logs.forEach((log, i) => {
+            const colors = {
+                ERROR: '#e63946', WARN: '#ffaa00',
+                INFO: '#00d4ff', DEBUG: '#555'
+            };
+            const color = colors[log.level] || '#555';
+            const card = document.createElement('div');
+            card.style.cssText = `
+                background: #05050f;
+                border: 1px solid ${color}20;
+                border-left: 3px solid ${color};
+                border-radius: 6px;
+                padding: 8px 12px;
+                font-size: 11px;
+                font-family: Courier New, monospace;
+            `;
+            card.innerHTML = `
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+                    <span style="color:${color};font-weight:700">${log.level}</span>
+                    <span style="color:#555">${log.service}</span>
+                    <span style="color:#222;margin-left:auto">${log.timestamp?.substring(11,19)}</span>
+                </div>
+                <div style="color:#777">${log.message}</div>
+            `;
+            previewCards.appendChild(card);
+        });
+
+        // Show JSON
+        const requestBody = {
+            incidentId: document.getElementById('incidentId').value || 'INC-001',
+            sensitive: document.getElementById('sensitiveToggle').checked,
+            logs: logs
+        };
+        document.getElementById('jsonPreview').value =
+            JSON.stringify(requestBody, null, 2);
+
+        // Enable buttons
+        document.getElementById('ingestBtn').disabled = false;
+        document.getElementById('analyzeBtn').disabled = false;
+
+        // Update steps
+        setStep('parse', 'done');
+        setStep('preview', 'active');
+
+        // Switch to preview tab
+        switchTab('preview');
+        setStatus(`${logs.length} log entries parsed`, 'active');
+    }
+
+    // ── Ingest ────────────────────────────────────────────
+    async function ingestLogs() {
+        if (!parsedLogs) { showToast('Parse logs first!', 'error'); return; }
+
+        const btn = document.getElementById('ingestBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ Ingesting...';
+        setStatus('Ingesting to pgvector...', 'active');
+        addLog('Ingesting logs into pgvector RAG store...', 'system');
+        setLiveDot(true);
+
+        try {
+            const res = await fetch(BASE + '/ingest', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(parsedLogs)
+            });
+            const data = await res.json();
+            addLog(`✓ Ingested ${data.chunksIngested} chunks into pgvector`, 'done');
+            setStatus(`${data.chunksIngested} chunks ingested to RAG`, 'active');
+            setStep('ingest', 'done');
+            setStep('analyze', 'active');
+            showToast(`${data.chunksIngested} chunks ingested ✓`, 'success');
+        } catch(e) {
+            addLog('Ingest error: ' + e.message, 'escalate');
+            showToast('Ingest failed: ' + e.message, 'error');
+        }
+
+        btn.disabled = false;
+        btn.textContent = '⬆ Ingest to RAG Vector Store';
+        setLiveDot(false);
+    }
+
+    // ── Animate Graph ─────────────────────────────────────
+    async function animateGraph(data) {
+        const hasFeedback = data.rootCauseAttempts > 1;
+        const hasEscalate = data.requiresHumanReview;
+        llmCallCount = 0;
+
+        setLiveDot(true);
+
+        // Show metrics dashboard immediately
+        if (data.systemMetrics) {
+            const m = data.systemMetrics;
+            document.getElementById('metricsDash').style.display = 'block';
+            document.getElementById('mv-errors').textContent = m.errorCount || '0';
+            document.getElementById('mv-warns').textContent = m.warnCount || '0';
+            document.getElementById('mv-services').textContent = m.servicesAffected || '0';
+            document.getElementById('mv-rate').textContent = m.errorRate || '0%';
+            document.getElementById('mv-tools').textContent = m.toolCallsMade || '0';
+            document.getElementById('mv-affected').textContent = m.mostAffected || '—';
+            document.getElementById('mv-timespan').textContent =
+                (m.firstEvent || '--') + ' → ' + (m.lastEvent || '--');
+
+            // Tool calls list
+            if (data.toolCallLog && data.toolCallLog.length > 0) {
+                document.getElementById('toolCallList').innerHTML =
+                    data.toolCallLog.map(t => {
+                        const parts = t.split('|');
+                        const name = parts[0].replace('TOOL:', '');
+                        return `<div>🔧 ${name}</div>`;
+                    }).join('');
+            }
+
+            // Color error count based on severity
+            const errEl = document.getElementById('mv-errors');
+            if (parseInt(m.errorCount) >= 3) errEl.style.color = '#e63946';
+            else if (parseInt(m.errorCount) >= 1) errEl.style.color = '#ffaa00';
+            else errEl.style.color = '#00ff88';
+        }
+
+        // START
+        setEdge('start', 'active');
+        addLog('AgentGraph: Execution started', 'graph');
+        await sleep(300);
+
+        // Agent 1
+        setNode('log', 'running', '⏳ Analyzing logs...');
+        addLog('Agent 1 (Log Analyzer): Running — RAG search active', 'agent');
+        llmCallCount++;
+        await sleep(1000);
+        setNode('log', 'done', '✓ Analysis complete');
+        setEdge('log-met', 'active');
+        addLog('Agent 1: RAG context retrieved · Analysis done', 'done');
+        await sleep(300);
+
+        // Agent 2
+        setNode('metric', 'running', '⏳ Correlating metrics...');
+        addLog('Agent 2 (Metric Correlator): Running', 'agent');
+        llmCallCount++;
+        await sleep(1000);
+        setNode('metric', 'done', `✓ Severity → ${data.severity}`);
+        setEdge('met-root', 'active');
+        addLog(`Agent 2: Severity → ${data.severity}`, 'done');
+        await sleep(300);
+
+        // Agent 3 — attempt 1
+        setNode('root', 'running', '⏳ Identifying root cause...');
+        addLog('Agent 3 (Root Cause): Attempt 1', 'agent');
+        llmCallCount++;
+        await sleep(1200);
+
+        if (hasFeedback) {
+            setNode('root', 'refine', '↩ Needs refinement');
+            setEdge('root-crit', 'active');
+            await sleep(400);
+            setNode('critic', 'running', '⏳ Evaluating...');
+            addLog('Critic Agent: Evaluating root cause analysis...', 'critic');
+            llmCallCount++;
+            await sleep(1000);
+            setNode('critic', 'refine', '↩ REFINE requested');
+            setEdge('feedback', 'feedback');
+            showLabel('feedback');
+            addLog('Critic: REFINE — analysis needs improvement', 'critic');
+            addLog('GRAPH: Feedback loop → Agent 3 retry', 'graph');
+            await sleep(500);
+
+            // Agent 3 — attempt 2
+            setNode('root', 'running', '⏳ Refining analysis...');
+            addLog('Agent 3 (Root Cause): Attempt 2 — applying critic feedback', 'agent');
+            llmCallCount++;
+            await sleep(1200);
+        }
+
+        setNode('root', 'done', '✓ Root cause identified');
+        setEdge('root-crit', 'active');
+        await sleep(300);
+
+        // Critic final
+        setNode('critic', 'running', '⏳ Final evaluation...');
+        addLog('Critic Agent: Final evaluation', 'critic');
+        llmCallCount++;
+        await sleep(1000);
+
+        if (hasEscalate) {
+            setNode('critic', 'escalate', '⚠ ESCALATED');
+            setEdge('escalate', 'escalate-edge');
+            showLabel('escalate');
+            document.getElementById('node-human').style.opacity = '1';
+            setNode('human', 'escalate', '⚠ Required');
+            addLog('Critic: ESCALATED — requires human review', 'escalate');
+            addLog('GRAPH: Human-in-the-loop checkpoint triggered', 'graph');
+        } else {
+            setNode('critic', 'done', '✓ APPROVED');
+            setEdge('approve', 'approve');
+            showLabel('approve');
+            addLog('Critic: APPROVED — high confidence result', 'done');
+        }
+        await sleep(400);
+
+        // Agent 4
+        setNode('summary', 'running', '⏳ Writing report...');
+        addLog('Agent 4 (Summary Writer): Generating incident report', 'agent');
+        llmCallCount++;
+        await sleep(1000);
+        setNode('summary', 'done', '✓ Report ready');
+        addLog('Agent 4: Incident report complete', 'done');
+        addLog(`AgentGraph: Complete — ${llmCallCount} LLM calls`, 'graph');
+        await sleep(300);
+
+        // Result bar
+        const sev = data.severity || '—';
+        const conf = data.confidence || '—';
+        document.getElementById('chip-severity').textContent = sev;
+        document.getElementById('chip-severity').className = `chip-value ${sev}`;
+        document.getElementById('chip-confidence').textContent = conf;
+        document.getElementById('chip-confidence').className =
+            `chip-value ${conf === 'HIGH' ? 'LOW' : conf === 'LOW' ? 'HIGH' : 'MEDIUM'}`;
+        document.getElementById('chip-attempts').textContent =
+            `${data.rootCauseAttempts}x`;
+        document.getElementById('chip-calls').textContent = `${llmCallCount}`;
+
+        if (hasEscalate) {
+            document.getElementById('human-chip').style.display = 'flex';
+        }
+
+        const isLocal = data.llmUsed?.includes('Ollama');
+        const llmChip = document.getElementById('llm-chip');
+        llmChip.className = 'llm-chip ' + (isLocal ? 'llm-local' : 'llm-cloud');
+        document.getElementById('llm-dot').className =
+            'llm-dot ' + (isLocal ? 'red' : 'blue');
+        document.getElementById('llm-name').textContent = data.llmUsed || '—';
+
+        document.getElementById('resultBar').className = 'result-bar visible';
+
+        // Fill result tab
+        document.getElementById('rootCauseCard').textContent =
+            data.rootCause || '—';
+        document.getElementById('rootCauseCard').style.color = '#aaa';
+        document.getElementById('actionsCard').textContent =
+            data.recommendedActions || '—';
+        document.getElementById('actionsCard').style.color = '#888';
+        document.getElementById('criticCard').textContent =
+            data.criticFeedback || '—';
+
+        setLiveDot(false);
+    }
+
+    // ── Main Analysis ─────────────────────────────────────
+    async function startAnalysis() {
+        if (!parsedLogs) { showToast('Parse logs first!', 'error'); return; }
+
+        const btn = document.getElementById('analyzeBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ Running Graph...';
+
+        clearLog();
+        resetGraph();
+        setStep('analyze', 'active');
+        setStatus('Agent graph running...', 'active');
+        addLog('Initializing agent graph...', 'system');
+
+        try {
+            const sensitive = document.getElementById('sensitiveToggle').checked;
+            const incidentId = document.getElementById('incidentId').value ||
+                'INC-' + Date.now();
+
+            const fetchPromise = fetch(BASE + '/analyze', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ incidentId, logs: parsedLogs, sensitive })
+            });
+
+            const [res] = await Promise.all([fetchPromise]);
+            const data = await res.json();
+
+            await animateGraph(data);
+
+            setStep('analyze', 'done');
+            setStatus('Analysis complete ✓', 'active');
+            showToast('Analysis complete ✓', 'success');
+            switchTab('result');
+
+        } catch(e) {
+            addLog('Error: ' + e.message, 'escalate');
+            setStatus('Analysis failed', 'error');
+            showToast('Analysis failed: ' + e.message, 'error');
+        }
+
+        btn.disabled = false;
+        btn.textContent = '⚡ Run Agent Graph';
+    }
+</script>
+</body>
+</html>

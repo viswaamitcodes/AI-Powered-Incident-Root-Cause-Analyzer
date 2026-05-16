@@ -39,7 +39,10 @@ public class IngestionService {
 
     public List<Document> searchSimilar(String query) {
         return vectorStore.similaritySearch(
-                SearchRequest.query(query).withTopK(3)
+                SearchRequest.builder()
+                        .query(query)
+                        .topK(3)
+                        .build()
         );
     }
 }
